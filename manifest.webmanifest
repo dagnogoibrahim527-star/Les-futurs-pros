@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Les Futurs Pros",
+  "short_name": "Futurs Pros",
+  "description": "Jeu de blocs Les Futurs Pros",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#101525",
+  "theme_color": "#111827",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

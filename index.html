@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#111827">
+<meta name="description" content="Les Futurs Pros - jeu de blocs gratuit.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Les Futurs Pros</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#26365b,#101525 65%);color:#fff;font-family:system-ui,Arial,sans-serif;min-height:100vh;display:flex;justify-content:center}
+.app{width:min(100%,520px);padding:14px 15px 24px;display:flex;flex-direction:column;gap:12px}
+header{text-align:center;padding:4px 0}h1{font-size:clamp(28px,8vw,36px);letter-spacing:2px;margin:0;color:#f8c84b;text-shadow:0 3px 0 #9c5a1a}header p{margin:4px 0;color:#b9c7e8;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat{background:#202c47;border:1px solid #405477;border-radius:14px;padding:9px;text-align:center}.stat small{display:block;color:#aebcda;font-size:11px}.stat strong{font-size:21px}
+.board-wrap{background:#1b2741;border:2px solid #53698f;border-radius:18px;padding:8px;box-shadow:0 12px 30px #0006}
+#board{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;touch-action:manipulation}
+.cell{aspect-ratio:1;border-radius:6px;background:#101a2e;border:1px solid #2e4164;min-width:0}
+.cell.filled{background:linear-gradient(145deg,#5fd5e8,#2787c8);border:1px solid #9cecff;box-shadow:inset 0 2px 5px #ffffff55,0 2px 4px #0005}
+.label{text-align:center;color:#cbd6ef;font-size:13px;margin:0}
+.pieces{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.piece{height:96px;background:#202c47;border:1px solid #405477;border-radius:14px;display:flex;align-items:center;justify-content:center;touch-action:manipulation;cursor:pointer}
+.piece.selected{outline:3px solid #f8c84b;background:#34415e}
+.shape{display:grid;gap:4px}.mini{width:clamp(13px,4.5vw,19px);height:clamp(13px,4.5vw,19px);border-radius:4px;background:#55c8e1;box-shadow:inset 0 2px 3px #ffffff55}.mini.empty{background:transparent;box-shadow:none}
+.controls{display:flex;gap:9px}.controls button,.panel button{border:0;border-radius:12px;padding:12px 10px;background:#f5bd3d;color:#231b0b;font-weight:800;font-size:14px;flex:1}
+.hint{font-size:12px;color:#aebcda;text-align:center;line-height:1.5;margin:0}
+.modal{position:fixed;inset:0;background:#080d18dd;display:none;align-items:center;justify-content:center;padding:22px;z-index:4}.modal.show{display:flex}.panel{width:min(100%,360px);background:#202c47;border:1px solid #637ba5;border-radius:20px;padding:24px;text-align:center}.panel h2{color:#f8c84b;margin-top:0}.panel p{color:#d0d9ec;line-height:1.5}
+.install{background:#2c4165;border:1px solid #6c89b8;color:white;border-radius:12px;padding:11px;font-weight:700}
+@media(max-height:700px){.app{gap:8px;padding-top:7px}.piece{height:78px}header{padding:0}}
+</style>
+</head>
+<body>
+<main class="app">
+<header><h1>LES FUTURS PROS</h1><p>Place les blocs, complète les lignes et bats ton record !</p></header>
+<section class="stats">
+<div class="stat"><small>SCORE</small><strong id="score">0</strong></div>
+<div class="stat"><small>RECORD</small><strong id="best">0</strong></div>
+<div class="stat"><small>NIVEAU</small><strong id="level">1</strong></div>
+</section>
+<div class="board-wrap"><div id="board" aria-label="Plateau de jeu"></div></div>
+<p class="label">Choisis une pièce, puis touche une case du plateau.</p>
+<section class="pieces" id="pieces"></section>
+<button class="install" id="installBtn" hidden>Installer Les Futurs Pros sur ce téléphone</button>
+<div class="controls"><button id="restart">Recommencer</button><button id="rules">Comment jouer ?</button></div>
+<p class="hint">Astuce : complète une ligne ou une colonne de 8 cases pour la faire exploser.</p>
+</main>
+<div class="modal" id="modal"><div class="panel"><h2 id="modalTitle">Bien joué !</h2><p id="modalText"></p><button id="modalBtn">Continuer</button></div></div>
+<script>
+const N=8;
+const shapes=[
+[[0,0]],[[0,0],[0,1]],[[0,0],[1,0]],[[0,0],[0,1],[0,2]],[[0,0],[1,0],[2,0]],
+[[0,0],[0,1],[1,0],[1,1]],[[0,0],[0,1],[0,2],[1,1]],[[0,0],[1,0],[2,0],[2,1]],
+[[0,0],[0,1],[0,2],[0,3]],[[0,0],[1,0],[2,0],[3,0]],
+[[0,0],[0,1],[0,2],[1,0],[1,1],[1,2]],[[0,0],[1,0],[1,1],[2,1]]
+];
+let grid,score,level,hand,selected=-1,best=Number(localStorage.futursProsBest||0);
+const board=document.getElementById('board'),pieces=document.getElementById('pieces');
+const $=id=>document.getElementById(id);
+function newGame(){grid=Array.from({length:N},()=>Array(N).fill(0));score=0;level=1;selected=-1;hand=[randomShape(),randomShape(),randomShape()];render()}
+function randomShape(){return shapes[Math.floor(Math.random()*shapes.length)].map(p=>[...p])}
+function render(){
+ board.innerHTML='';
+ for(let r=0;r<N;r++)for(let c=0;c<N;c++){let d=document.createElement('div');d.className='cell'+(grid[r][c]?' filled':'');d.onclick=()=>place(r,c);board.append(d)}
+ pieces.innerHTML='';
+ hand.forEach((shape,i)=>{let slot=document.createElement('div');slot.className='piece'+(selected===i?' selected':'');slot.onclick=()=>{if(shape){selected=i;render()}};if(shape){let maxR=Math.max(...shape.map(p=>p[0]))+1,maxC=Math.max(...shape.map(p=>p[1]))+1;let wrap=document.createElement('div');wrap.className='shape';wrap.style.gridTemplateColumns=`repeat(${maxC},clamp(13px,4.5vw,19px))`;for(let r=0;r<maxR;r++)for(let c=0;c<maxC;c++){let m=document.createElement('i');m.className='mini'+(shape.some(p=>p[0]===r&&p[1]===c)?'':' empty');wrap.append(m)}slot.append(wrap)}pieces.append(slot)});
+ $('score').textContent=score;$('best').textContent=best;$('level').textContent=level;
+}
+function canFit(shape,r,c){return shape.every(([dr,dc])=>r+dr<N&&c+dc<N&&grid[r+dr][c+dc]===0)}
+function place(r,c){
+ if(selected<0){showModal('Choisis une pièce','Touche d’abord une des trois pièces en bas.');return}
+ let shape=hand[selected];if(!shape||!canFit(shape,r,c))return;
+ shape.forEach(([dr,dc])=>grid[r+dr][c+dc]=1);score+=shape.length*5;
+ let rows=[],cols=[];
+ for(let i=0;i<N;i++){if(grid[i].every(Boolean))rows.push(i);if(grid.every(row=>row[i]))cols.push(i)}
+ rows.forEach(i=>grid[i].fill(0));cols.forEach(i=>{for(let r=0;r<N;r++)grid[r][i]=0});
+ score+=(rows.length+cols.length)*100;
+ if(score>best){best=score;localStorage.futursProsBest=best}
+ level=1+Math.floor(score/500);hand[selected]=null;selected=-1;
+ if(hand.every(x=>x===null))hand=[randomShape(),randomShape(),randomShape()];
+ if(hand.every(x=>!x||!hasMove(x))){render();showModal('Partie terminée',`Ton score : ${score}. Recommence pour battre ton record !`);return}
+ render();
+}
+function hasMove(shape){for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(canFit(shape,r,c))return true;return false}
+function showModal(title,msg){$('modalTitle').textContent=title;$('modalText').textContent=msg;$('modal').classList.add('show')}
+$('modalBtn').onclick=()=>{$('modal').classList.remove('show');if(['Partie terminée','Recommencer ?'].includes($('modalTitle').textContent))newGame()};
+$('restart').onclick=()=>showModal('Recommencer ?','Ta partie actuelle sera remise à zéro.');
+$('rules').onclick=()=>showModal('Comment jouer ?','1. Choisis une pièce. 2. Touche une case pour la placer. 3. Remplis une ligne ou une colonne entière pour la faire disparaître. Essaie de garder de la place !');
+newGame();
+let installPrompt;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('installBtn').hidden=false});
+$('installBtn').onclick=async()=>{if(installPrompt){installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;$('installBtn').hidden=true}else showModal('Installer le jeu','Dans Chrome, touche le menu ⋮ puis « Installer l’application » ou « Ajouter à l’écran d’accueil ».')};
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body></html>
